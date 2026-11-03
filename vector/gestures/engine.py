@@ -66,6 +66,8 @@ class HandCtx:
     carousel_start: float | None = None
     tip_hist: History = field(default_factory=lambda: History(span_s=0.6))    # index tip, norm
     palm_hist: History = field(default_factory=lambda: History(span_s=0.6))   # palm, norm
+    stale_since: float | None = None
+    loss_release_pending: bool = False
 
 
 @dataclass
@@ -201,6 +203,16 @@ class GestureEngine:
             ctx = self.hands.get(f.track_id)
             if ctx is None:
                 ctx = self.hands[f.track_id] = self._new_ctx(f)
+                if f.stale:
+                    ctx.stale_since = t
+            was_stale = ctx.f.stale
+            if f.stale and not was_stale:
+                # Count the gap from the last live sample, not the first stale
+                # frame. Timed gestures must not advance without observations.
+                ctx.stale_since = ctx.f.t
+            elif not f.stale and was_stale:
+                gap = max(0.0, t - (ctx.stale_since if ctx.stale_since is not None else t))
+                self._resume_hand(ctx, t, gap)
             ctx.f = f
             if f.stale:
                 # Tracking dropout: freeze the hand's state; never transition on
@@ -226,11 +238,60 @@ class GestureEngine:
             ctx.pinch_on = ctx.pinch.update(f.pinch_ratio, t, allowed=allow)
             ctx.pinch_rose = ctx.pinch_on and not was
             ctx.pinch_fell = was and not ctx.pinch_on
+            if ctx.loss_release_pending:
+                if f.pinch_ratio < ctx.pinch.exit:
+                    ctx.loss_release_pending = False
+                elif ctx.pinch_fell:
+                    ctx.loss_release_pending = False
+                    ctx.pinch_fell = False
+                    if self.inter is not None and (self.inter.hand == ctx.track_id
+                                                   or self.inter.other == ctx.track_id):
+                        self._cancel(events, t, reason="pinch release during tracking loss")
+                    self._anchor = None
         for tid in list(self.hands):
             if tid not in seen:
                 self._hand_lost(tid, t, events)
         if seen:
             self._last_seen_hand_t = t
+
+    def _resume_hand(self, ctx: HandCtx, t: float, gap: float) -> None:
+        """Resume an identity after a brief dropout without inventing motion."""
+        ctx.stale_since = None
+        if gap <= 0.0:
+            return
+        if ctx.pinch_on:
+            # A release while no landmarks were available is ambiguous. Require
+            # a freshly observed pinch before accepting a later release.
+            ctx.loss_release_pending = True
+
+        # Preserve confirmed pose and interaction state, but pause every timer
+        # that represents continuous observed input.
+        ctx.poses.pause(gap)
+        if ctx.pose is not None:
+            ctx.pose.since += gap
+        if ctx.hold_start is not None:
+            ctx.hold_start += gap
+        if ctx.carousel_start is not None:
+            ctx.carousel_start += gap
+        if self.inter is not None and self.inter.hand == ctx.track_id:
+            self.inter.t0 += gap
+            if self.inter.drag_t0 is not None:
+                self.inter.drag_t0 += gap
+
+        # Do not turn the unseen displacement into cursor velocity, swipe
+        # travel, or throw evidence. The active pinch/drag latch stays intact.
+        ctx.vel.reset()
+        ctx.velocity = np.zeros(2)
+        ctx.speed = 0.0
+        ctx.last_palm = None
+        ctx.pos_hl.clear()
+        ctx.tip_hist.clear()
+        ctx.palm_hist.clear()
+        ctx.pose_hist.clear()
+        if ctx.swipe is not None:
+            ctx.swipe.tracking_gap()
+        if self.inter is not None and self.inter.hand == ctx.track_id and self.inter.kind == "drag":
+            self._drag_hist.clear()
 
     def _hand_lost(self, tid: int, t: float, events: list) -> None:
         self.hands.pop(tid, None)
@@ -325,7 +386,7 @@ class GestureEngine:
             self.neutral_required = False              # hands left: that's neutral
             return
         palms = any(c.pose and c.pose.pose == Pose.OPEN_PALM for c in self.hands.values())
-        if p is not None and not palms and not p.pinch_on:
+        if p is not None and not p.f.stale and not palms and not p.pinch_on:
             if self._neutral_since is None:
                 self._neutral_since = t
             elif t - self._neutral_since >= 0.15:
@@ -813,12 +874,21 @@ class GestureEngine:
         p = self.primary
         primary_mode = self._mode_of(p) if p is not None else HandMode.IDLE
         cursor = self._cursor_lock if self._cursor_lock is not None else self.mapper.position
-        drives = primary_mode in (HandMode.POINTING, HandMode.PINCH_STARTED, HandMode.GRABBING,
-                                  HandMode.DRAGGING, HandMode.DRAWING)
+        primary_fresh = p is not None and not p.f.stale
+        drives = primary_fresh and primary_mode in (
+            HandMode.POINTING, HandMode.PINCH_STARTED, HandMode.GRABBING,
+            HandMode.DRAGGING, HandMode.DRAWING)
         it = self.inter
         drag_point = None
-        if it is not None and it.kind == "drag" and self._drag_hist.latest is not None:
+        drag_owner = self.hands.get(it.hand) if it is not None else None
+        if (it is not None and it.kind == "drag" and drag_owner is not None
+                and not drag_owner.f.stale and self._drag_hist.latest is not None):
             drag_point = self._drag_hist.latest.value.copy()
+        resize_points = None
+        if it is not None and it.kind == "resize":
+            resize_hands = (self.hands.get(it.hand), self.hands.get(it.other))
+            if all(hand is not None and not hand.f.stale for hand in resize_hands):
+                resize_points = it.extra.get("points")
         wake = max((min(1.0, (t - s) / self.cfg.activation.wake_hold_s)
                     for s in self._wake_start.values()), default=0.0)
         sleep = (min(1.0, (t - self._sleep_start) / self.cfg.activation.sleep_hold_s)
@@ -826,10 +896,10 @@ class GestureEngine:
         return Snapshot(
             t=t, system=self.system, draw_mode=self.draw_mode, hands=views,
             cursor=None if cursor is None else np.asarray(cursor).copy(),
-            cursor_visible=p is not None and self.system == SystemState.ACTIVE and not self.neutral_required,
+            cursor_visible=primary_fresh and self.system == SystemState.ACTIVE and not self.neutral_required,
             primary_mode=primary_mode, interaction=it.id if it else 0,
             owner=it.kind if it else None, drag_point=drag_point,
-            resize_points=it.extra.get("points") if it and it.kind == "resize" else None,
+            resize_points=resize_points,
             scroll_velocity=self._scroll_v if self.system == SystemState.ACTIVE else 0.0,
             wake_progress=wake, sleep_progress=sleep, neutral_required=self.neutral_required,
             throw_preview=self.throw_preview(t),

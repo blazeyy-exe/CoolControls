@@ -180,6 +180,48 @@ def test_brief_dropout_does_not_break_drag():
     assert "cancel" not in k and k.count("drag_start") == 1 and k.count("drag_end") == 1
 
 
+def test_stale_drag_snapshot_does_not_publish_cursor_or_drag_motion():
+    pipe = make(active=True)
+    sc = Scenario(noise=0.0)
+    sc.key("R", 0, P("point", x=0.5)).key("R", 0.5, P("point", x=0.5))
+    sc.key("R", 0.55, P("pinch", x=0.5)).key("R", 0.9, P("pinch", x=0.65))
+    sc.key("R", 0.97, None).key("R", 1.1, P("pinch", x=0.7)).key("R", 1.4, P("pinch", x=0.7))
+    ev, snaps = run(pipe, sc)
+
+    stale_drag = [s for s in snaps if s.owner == "drag" and any(h.stale for h in s.hands)]
+    fresh_drag = [s for s in snaps if s.owner == "drag" and s.hands and not s.hands[0].stale]
+    assert stale_drag
+    assert all(not s.cursor_visible for s in stale_drag)
+    assert all(not s.confidence["drives_cursor"] and s.drag_point is None for s in stale_drag)
+    assert any(s.confidence["drives_cursor"] and s.drag_point is not None for s in fresh_drag)
+    assert kinds(ev).count("drag_start") == 1 and "cancel" not in kinds(ev)
+
+
+def test_tracking_dropout_does_not_count_toward_fist_hold():
+    pipe = make(active=True)
+    pipe.engine.neutral_required = False
+    sc = Scenario(noise=0.0)
+    sc.key("R", 0, P("fist")).key("R", 0.35, P("fist"))
+    sc.key("R", 0.38, None).key("R", 0.58, P("fist")).key("R", 1.4, P("fist"))
+    ev, _ = run(pipe, sc)
+
+    holds = [e for e in ev if e.kind == "hold" and e.data["pose"] == "fist"]
+    assert len(holds) == 1
+    assert holds[0].t >= 0.8
+
+
+def test_unobserved_pinch_release_after_dropout_does_not_click_or_throw():
+    pipe = make(active=True)
+    sc = Scenario(noise=0.0)
+    sc.key("R", 0, P("point", x=0.5)).key("R", 0.5, P("point", x=0.5))
+    sc.key("R", 0.55, P("pinch", x=0.5)).key("R", 0.62, None)
+    sc.key("R", 0.8, P("point", x=0.5)).key("R", 1.2, P("point", x=0.5))
+    ev, _ = run(pipe, sc)
+
+    assert "click" not in kinds(ev) and "throw" not in kinds(ev)
+    assert any(e.kind == "cancel" and "tracking loss" in e.data["reason"] for e in ev)
+
+
 # --------------------------------------------------------------- resize
 def test_two_hand_resize_lifecycle():
     pipe = make(active=True)

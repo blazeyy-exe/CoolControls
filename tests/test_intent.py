@@ -168,6 +168,8 @@ def test_throw_issues_snap(rig):
 
 def test_app_switch_cycles_frozen_zorder_then_resets(rig):
     eng, _, cmds, _ = rig
+    eng.cfg.bindings["palm_swipe_right"] = "app_next"
+    eng.cfg.bindings["palm_swipe_left"] = "app_previous"
     for i, t in enumerate((1.0, 2.0, 3.0)):
         eng.handle([ev("swipe", t=t, family="palm", direction="right")], snap(t=t))
     targets = [c.args["hwnd"] for c in cmds if c.kind == "focus"]
@@ -178,6 +180,7 @@ def test_app_switch_cycles_frozen_zorder_then_resets(rig):
 
 def test_swipe_cooldown(rig):
     eng, _, cmds, _ = rig
+    eng.cfg.bindings["palm_swipe_right"] = "app_next"
     eng.handle([ev("swipe", t=1.0, family="palm", direction="right")], snap())
     eng.handle([ev("swipe", t=1.2, family="palm", direction="right")], snap())
     assert sum(c.kind == "focus" for c in cmds) == 1
@@ -215,6 +218,17 @@ def test_custom_key_binding(rig):
     assert cmds[-1].kind == "keys" and cmds[-1].args["chord"] == "ctrl+shift+t"
 
 
+@pytest.mark.parametrize(("direction", "expected"), [
+    ("right", "pagedown"),
+    ("left", "pageup"),
+])
+def test_palm_swipes_navigate_presentation_by_default(rig, direction, expected):
+    eng, _, cmds, _ = rig
+    eng.handle([ev("swipe", t=1.0, family="palm", direction=direction)], snap())
+    assert cmds[-1].kind == "keys"
+    assert cmds[-1].args["chord"] == expected
+
+
 def test_unknown_binding_is_rejected(rig):
     eng, _, cmds, _ = rig
     eng.cfg.bindings["palm_swipe_right"] = "format_c_drive"
@@ -224,6 +238,8 @@ def test_unknown_binding_is_rejected(rig):
 
 def test_threshold_classes():
     cfg = Config()
+    assert threshold_class_for(ev("swipe", family="palm", direction="left"), cfg) == "shortcut"
+    cfg.bindings["palm_swipe_left"] = "app_previous"
     assert threshold_class_for(ev("swipe", family="palm", direction="left"), cfg) == "app_switch"
     assert threshold_class_for(ev("hold", pose="fist"), cfg) == "media"
     assert threshold_class_for(ev("throw"), cfg) == "throw"

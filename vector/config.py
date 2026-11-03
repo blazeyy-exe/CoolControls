@@ -181,6 +181,12 @@ class MonitorConfig:
 
 
 @dataclass
+class VoiceConfig:
+    enabled: bool = True
+    language: str = "en-US"
+
+
+@dataclass
 class Config:
     camera: CameraConfig = field(default_factory=CameraConfig)
     tracker: TrackerConfig = field(default_factory=TrackerConfig)
@@ -193,13 +199,14 @@ class Config:
     draw: DrawConfig = field(default_factory=DrawConfig)
     overlay: OverlayConfig = field(default_factory=OverlayConfig)
     monitors: MonitorConfig = field(default_factory=MonitorConfig)
+    voice: VoiceConfig = field(default_factory=VoiceConfig)
     dominant_hand: str = "Right"
     debug: bool = False
     calibrated: bool = False
-    # gesture -> action. Actions: see vector.intent.actions. "keys:ctrl+shift+t" sends a chord.
+    # Gesture -> action. Keys are sent to the foreground app; see vector.intent.actions.
     bindings: dict[str, str] = field(default_factory=lambda: {
-        "palm_swipe_left": "app_previous",
-        "palm_swipe_right": "app_next",
+        "palm_swipe_left": "keys:pageup",
+        "palm_swipe_right": "keys:pagedown",
         "two_finger_swipe_left": "context_back",
         "two_finger_swipe_right": "context_forward",
         "three_finger_swipe_left": "media_previous",
