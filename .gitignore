@@ -1,24 +1,38 @@
-
-Final/__pycache__/Gesture_Controller.cpython-38.pyc
-Final/__pycache__/Gesture_Controller.cpython-38.pyc
-src/.vs/slnx.sqlite
-src/.vs/slnx.sqlite
-*.json
-*.sqlite
-*.sqlite
-*.pyc
-*.json
-.vs/Repo/v16/.suo
-.vs/Gesture_Controller/v16/.suo
-*.sqlite
-*.vs
-.vs/slnx.sqlite
-*.gif
-/AGENTS*.md
-.env
-.venv/
+# Python
 __pycache__/
-logs/
-docs/
-/PRD*.md
-/PROJECT_PRD*.md
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Secrets / machine specific
+.env
+.env.*
+*.pem
+*.key
+user_config.json
+
+# Models (downloaded at runtime by scripts/fetch_model.py)
+models/
+*.task
+*.pt
+*.onnx
+
+# Personal data: webcam captures, gesture recordings, exports
+data/
+recordings/
+captures/
+exports/
+*.mp4
+*.avi
+*.npz
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
