@@ -172,6 +172,9 @@ def respond(voice_data, observed_at=None, context_generation=None, session_id=No
     global file_exp_status, files, is_awake, path
     print(voice_data)
     voice_data = voice_data.lower().replace('proton', '').strip()
+    if not voice_data:
+        reply("Yes? What would you like me to do?")
+        return
     app.eel.addUserMsg(voice_data)
 
     if is_awake:

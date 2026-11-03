@@ -14,6 +14,7 @@ from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 from google.protobuf.json_format import MessageToDict
 import screen_brightness_control as sbcontrol
 from interaction_models import GestureObservation
+from camera_utils import open_camera_capture
 from spatial_interaction import (AirPointerController, CalibrationWorkflow,
                                  HandTrackingObservation, ObservationDispatcher,
                                  PerspectiveCalibration, SpatialInteractionEngine)
@@ -523,15 +524,15 @@ class GestureController:
         self.smoothing_alpha = smoothing_alpha
         self.calibration_profile = calibration_profile
         self.lifecycle_callback = lifecycle_callback
-        GestureController.cap = cv2.VideoCapture(camera_index)
-        if not GestureController.cap.isOpened():
-            GestureController.cap.release()
+        try:
+            GestureController.cap, self.camera_backend = open_camera_capture(
+                cv2, camera_index)
+        except RuntimeError as error:
             GestureController.cap = None
+            GestureController.gc_mode = 0
             self._emit_lifecycle("camera_unavailable", {
-                "message": "Could not open camera {}. Check that it is connected and available.".format(
-                    camera_index)})
-            raise RuntimeError('Could not open webcam {}. Check that a camera is connected and available.'.format(
-                camera_index))
+                "message": str(error), "camera_index": camera_index})
+            raise
         if camera_resolution is not None:
             GestureController.cap.set(cv2.CAP_PROP_FRAME_WIDTH, camera_resolution[0])
             GestureController.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, camera_resolution[1])
@@ -540,6 +541,7 @@ class GestureController:
         GestureController.CAM_WIDTH = GestureController.cap.get(cv2.CAP_PROP_FRAME_WIDTH)
         self._emit_lifecycle("camera_connected", {
             "camera_index": camera_index,
+            "backend": self.camera_backend,
             "resolution": [int(GestureController.CAM_WIDTH),
                            int(GestureController.CAM_HEIGHT)],
             "fps": GestureController.cap.get(cv2.CAP_PROP_FPS),
@@ -596,6 +598,10 @@ class GestureController:
         
         handmajor = HandRecog(HLabel.MAJOR)
         handminor = HandRecog(HLabel.MINOR)
+        Controller.flag = False
+        Controller.prev_hand = None
+        Controller.pinchmajorflag = False
+        Controller.pinchminorflag = False
         last_presenter_gesture = None
         profile_path = Path(__file__).resolve().parents[1] / self.calibration_profile
         try:
@@ -861,6 +867,9 @@ class GestureController:
                             calibration_workflow.observe(observation)
                         observation_dispatcher.submit(observation)
                         Controller.prev_hand = None
+                        Controller.flag = False
+                        Controller.pinchmajorflag = False
+                        Controller.pinchminorflag = False
                         if (presenter_mode is not None and last_presenter_gesture is not None):
                             mode_state, session_id, context_generation = presenter_mode.input_token()
                         else:

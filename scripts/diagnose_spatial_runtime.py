@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from camera_utils import open_camera_capture
 
 
 def report(label, value):
@@ -48,8 +49,20 @@ def main():
     report("Platform", "{} {} {}-bit".format(
         platform.platform(), platform.machine(), 64 if sys.maxsize > 2**32 else 32))
     for dist in ("opencv-contrib-python", "mediapipe", "numpy", "protobuf",
-                 "pyautogui", "comtypes", "pycaw"):
+                 "pyautogui", "comtypes", "pycaw", "PyAudio"):
         report(dist, package_version(dist))
+
+    try:
+        import pyaudio
+        audio = pyaudio.PyAudio()
+        try:
+            report("Microphone devices", "{} detected".format(
+                audio.get_device_count()))
+        finally:
+            audio.terminate()
+    except Exception as error:
+        errors.append("Microphone backend: {}".format(error))
+        report("Microphone backend", "FAILED ({})".format(error))
 
     try:
         import cv2
@@ -125,7 +138,7 @@ def main():
 
 
 def probe_camera(cv2, hands, args, report, errors):
-    capture = cv2.VideoCapture(args.camera_index)
+    capture = None
     frame_count = 0
     hand_frames = 0
     tracking_losses = 0
@@ -133,8 +146,8 @@ def probe_camera(cv2, hands, args, report, errors):
     timestamps = []
     last_error = ""
     try:
-        if not capture.isOpened():
-            raise RuntimeError("camera index {} did not open".format(args.camera_index))
+        capture, backend = open_camera_capture(cv2, args.camera_index)
+        report("Camera backend", backend)
         width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
         declared_fps = capture.get(cv2.CAP_PROP_FPS)
@@ -162,7 +175,8 @@ def probe_camera(cv2, hands, args, report, errors):
     except Exception as error:
         last_error = str(error)
     finally:
-        capture.release()
+        if capture is not None:
+            capture.release()
 
     measured_fps = ((frame_count - 1) / (timestamps[-1] - timestamps[0])
                     if len(timestamps) > 1 and timestamps[-1] > timestamps[0] else 0.0)

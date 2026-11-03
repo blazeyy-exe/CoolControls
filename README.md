@@ -136,6 +136,26 @@ rotated under `logs/`. Application-layer tests use a mock camera; live Eel,
 camera, and MediaPipe integration still needs validation in the supported
 Windows runtime.
 
+### Run on Windows
+
+Use 64-bit Python 3.8 for the pinned camera and hand-tracking dependencies.
+From PowerShell at the project root, install the environment, run the diagnostic,
+then launch Proton:
+
+```powershell
+.\scripts\setup_spatial_runtime.ps1
+.\.venv\Scripts\python.exe .\scripts\diagnose_spatial_runtime.py
+.\.venv\Scripts\python.exe .\src\Proton.py
+```
+
+If the camera check cannot open the default device, close other camera apps and
+try another index (for example, `--camera-index 1`). Select the same index in
+Airspace preferences before starting tracking. The runtime tries DirectShow,
+Media Foundation, and OpenCV automatic backend selection in turn. Check Windows
+Settings → Privacy & security → Camera to allow desktop apps to access the camera.
+Voice input requires a working microphone and the PyAudio dependency installed
+by the setup script.
+
 ### System Architecture
 
 ```text

@@ -376,9 +376,13 @@ class ApplicationController:
             failed_during_start = not self._camera_connected
             self.logger.exception("camera_session_failed")
             with self._lock:
-                self._error_message = ("Camera could not be initialized. Check the selected "
-                                       "camera and its permissions.") if failed_during_start else (
-                                           "Hand tracking stopped after a runtime error.")
+                if failed_during_start and "Could not open camera" in str(error):
+                    self._error_message = str(error)
+                elif failed_during_start:
+                    self._error_message = ("Camera could not be initialized. Check the selected "
+                                           "camera and its permissions.")
+                else:
+                    self._error_message = "Hand tracking stopped after a runtime error."
                 self._camera_failed = failed_during_start
                 self._emit("runtime_error", {
                     "code": "camera_initialization_failed" if failed_during_start
