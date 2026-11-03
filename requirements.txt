@@ -1,0 +1,16 @@
+pyttsx3==2.71
+SpeechRecognition==3.8.1
+pynput==1.7.3
+pyautogui==0.9.53
+wikipedia==1.4.0
+# Spatial runtime target: CPython 3.8 x64. MediaPipe 0.8.6.2 is no longer a
+# reproducible public-PyPI install; 0.10.9 retains the legacy solutions API.
+# Use the contrib OpenCV wheel because Gesture_Controller_Gloved imports aruco.
+numpy==1.24.4
+protobuf==3.20.3
+opencv-contrib-python==4.8.0.76
+mediapipe==0.10.9
+comtypes==1.1.11
+pycaw==20181226
+screen-brightness-control==0.9.0
+eel==0.14.0
