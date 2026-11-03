@@ -168,8 +168,6 @@ def test_throw_issues_snap(rig):
 
 def test_app_switch_cycles_frozen_zorder_then_resets(rig):
     eng, _, cmds, _ = rig
-    eng.cfg.bindings["palm_swipe_right"] = "app_next"
-    eng.cfg.bindings["palm_swipe_left"] = "app_previous"
     for i, t in enumerate((1.0, 2.0, 3.0)):
         eng.handle([ev("swipe", t=t, family="palm", direction="right")], snap(t=t))
     targets = [c.args["hwnd"] for c in cmds if c.kind == "focus"]
@@ -180,18 +178,20 @@ def test_app_switch_cycles_frozen_zorder_then_resets(rig):
 
 def test_swipe_cooldown(rig):
     eng, _, cmds, _ = rig
-    eng.cfg.bindings["palm_swipe_right"] = "app_next"
     eng.handle([ev("swipe", t=1.0, family="palm", direction="right")], snap())
     eng.handle([ev("swipe", t=1.2, family="palm", direction="right")], snap())
     assert sum(c.kind == "focus" for c in cmds) == 1
     assert "cooldown" in eng.history[-1].reason
 
 
-def test_two_finger_swipe_navigates_presentation_slides(rig):
-    eng, _, cmds, _ = rig
+def test_two_finger_swipe_is_browser_back_in_browser_else_media(rig):
+    eng, backend, cmds, _ = rig
+    backend.focus(20)                                               # chrome in front
     eng.handle([ev("swipe", t=1.0, family="two_finger", direction="left")], snap())
+    assert cmds[-1].args["chord"] == "browser_back"
+    backend.focus(30)                                               # spotify in front
     eng.handle([ev("swipe", t=5.0, family="two_finger", direction="right")], snap(t=5.0))
-    assert [cmd.args["chord"] for cmd in cmds] == ["pageup", "pagedown"]
+    assert cmds[-1].args["chord"] == "media_next"
 
 
 def test_fist_hold_is_play_pause_but_clear_in_draw_mode(rig):
@@ -215,17 +215,6 @@ def test_custom_key_binding(rig):
     assert cmds[-1].kind == "keys" and cmds[-1].args["chord"] == "ctrl+shift+t"
 
 
-@pytest.mark.parametrize(("direction", "expected"), [
-    ("right", "pagedown"),
-    ("left", "pageup"),
-])
-def test_palm_swipes_navigate_presentation_by_default(rig, direction, expected):
-    eng, _, cmds, _ = rig
-    eng.handle([ev("swipe", t=1.0, family="palm", direction=direction)], snap())
-    assert cmds[-1].kind == "keys"
-    assert cmds[-1].args["chord"] == expected
-
-
 def test_unknown_binding_is_rejected(rig):
     eng, _, cmds, _ = rig
     eng.cfg.bindings["palm_swipe_right"] = "format_c_drive"
@@ -235,8 +224,6 @@ def test_unknown_binding_is_rejected(rig):
 
 def test_threshold_classes():
     cfg = Config()
-    assert threshold_class_for(ev("swipe", family="palm", direction="left"), cfg) == "shortcut"
-    cfg.bindings["palm_swipe_left"] = "app_previous"
     assert threshold_class_for(ev("swipe", family="palm", direction="left"), cfg) == "app_switch"
     assert threshold_class_for(ev("hold", pose="fist"), cfg) == "media"
     assert threshold_class_for(ev("throw"), cfg) == "throw"

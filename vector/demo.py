@@ -16,7 +16,7 @@ STEPS = [
     ("Throw it to the other display", "throw"),
     ("Grab another window", "pinch2"),
     ("Two hands — stretch it", "resize"),
-    ("Swipe to advance a slide", "swipe_palm"),
+    ("Swipe to switch apps", "swipe_palm"),
     ("Two fingers to scroll", "scroll"),
     ("Three fingers — draw mode", "draw_on"),
     ("Draw in the air", "stroke"),

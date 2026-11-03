@@ -113,7 +113,7 @@ class MicrophoneListener:
             import speech_recognition as sr
         except ImportError as exc:
             raise RuntimeError(
-                "Voice dependencies are missing; install AirSpace with the [voice] extra.") from exc
+                "Voice dependencies are missing; install Vector with the [voice] extra.") from exc
 
         recognizer = sr.Recognizer()
         recognizer.pause_threshold = 0.8

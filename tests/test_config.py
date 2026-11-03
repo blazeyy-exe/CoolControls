@@ -10,6 +10,16 @@ def test_defaults_validate():
     C.validate(cfg)
     assert cfg.threshold("app_switch") == 0.80
     assert cfg.threshold("something_new") == cfg.confidence.default_threshold
+    assert cfg.voice.enabled is False
+
+
+def test_voice_config_can_be_enabled_and_validates_language():
+    cfg, unknown = C.from_dict({"voice": {"enabled": True, "language": "en-GB"}})
+    assert unknown == []
+    assert cfg.voice.enabled is True
+    assert cfg.voice.language == "en-GB"
+    with pytest.raises(C.ConfigError):
+        C.from_dict({"voice": {"language": " "}})
 
 
 def test_partial_override_deep_merges():
@@ -24,10 +34,7 @@ def test_partial_override_deep_merges():
     assert cfg.confidence.thresholds["media"] == 0.9
     assert cfg.confidence.thresholds["app_switch"] == 0.80           # merged, not replaced
     assert cfg.bindings["fist_hold"] == "keys:ctrl+shift+m"
-    assert cfg.bindings["palm_swipe_left"] == "keys:pageup"
-    assert cfg.bindings["palm_swipe_right"] == "keys:pagedown"
-    assert cfg.bindings["two_finger_swipe_left"] == "keys:pageup"
-    assert cfg.bindings["two_finger_swipe_right"] == "keys:pagedown"
+    assert cfg.bindings["palm_swipe_left"] == "app_previous"
 
 
 def test_int_is_accepted_for_float_but_bool_is_not():

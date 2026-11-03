@@ -14,7 +14,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "Pillow>=10"]
 learned = ["torch>=2.2"]
-voice = ["SpeechRecognition>=3.10", "PyAudio>=0.2.14"]
+voice = ["SpeechRecognition[audio]>=3.10"]
 
 [project.scripts]
 vector = "vector.__main__:main"

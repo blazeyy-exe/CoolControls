@@ -96,9 +96,7 @@ def run(cfg: Config, config_path: Path | None, calibrate: bool = False, demo: bo
         debug.show()
 
     voice_commands = None
-    VoiceListener = None
     if cfg.voice.enabled:
-        from vector.voice import MicrophoneListener as VoiceListener
         from vector.voice import PresenterVoiceCommands
         voice_commands = PresenterVoiceCommands()
 
@@ -140,39 +138,35 @@ def run(cfg: Config, config_path: Path | None, calibrate: bool = False, demo: bo
         return 3
 
     worker.start()
-
-    # Voice commands use the same generation-gated actuator as gestures. The
-    # recognizer callback only enqueues work; window validation and dispatch run
-    # on the vision worker so neither audio nor UI threads touch desktop input.
     voice_listener = None
     if cfg.voice.enabled:
+        from vector.voice import MicrophoneListener
+
         def handle_voice_transcript(transcript, captured_at):
             worker.request(lambda: dispatch_voice_command(transcript, captured_at))
 
         def dispatch_voice_command(transcript, captured_at):
-            # Discard recognizer responses delayed long enough to no longer
-            # represent the user's current intent.
-            if time.perf_counter() - captured_at > 8.0:
+            if voice_commands is None or time.perf_counter() - captured_at > 8.0:
                 return
+
             message, key = voice_commands.handle(transcript)
             if key is not None:
                 foreground = backend.foreground()
                 if (worker.disabled or pipeline.engine.system != SystemState.ACTIVE
                         or not actuator.armed):
                     voice_commands.armed = False
-                    message = "Wake AirSpace with an open palm before using voice commands."
+                    message = "Wake Vector with an open palm before using voice commands."
                 elif not foreground or not backend.is_valid_target(foreground):
                     message = "Voice command ignored because the foreground window is protected."
                 else:
-                    now = time.perf_counter()
                     actuator.submit(Command(
-                        "keys", actuator.generation, now, 1.0,
+                        "keys", actuator.generation, time.perf_counter(), 1.0,
                         args={"chord": key}))
             if message:
                 intent.fb.toast = (time.perf_counter(), message)
 
         try:
-            voice_listener = VoiceListener(handle_voice_transcript, cfg.voice.language)
+            voice_listener = MicrophoneListener(handle_voice_transcript, cfg.voice.language)
             voice_listener.start()
             log.info("Presenter voice controls listening; say 'start presenter mode' to arm.")
         except (RuntimeError, OSError, AttributeError) as exc:

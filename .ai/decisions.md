@@ -41,19 +41,6 @@ Partial disagreement (resolved by the user's spec, not synthesised):
 - Codex `exec review --base` cannot take a custom prompt; the handoff lives in
   .ai/handoffs/002-final-review.md inside the repo for the reviewer to read.
 
-## 2026-11-03 — Presenter voice controls (Codex, writer)
-- Adapted the presenter's exact-phrase arm/disarm and slide action allowlist into
-  `vector/voice.py`; did not import the source file's unrelated AI/context stack.
-- Microphone recognition runs in the background with SpeechRecognition's Google
-  recognizer. This sends captured speech audio to Google; voice dependencies are
-  optional and the feature can be disabled with `voice.enabled: false`.
-- Spoken key actions are delivered through the vision worker and generation-gated
-  actuator, only while AirSpace is ACTIVE and the foreground window is eligible.
-- A delayed transcript older than 8 seconds is discarded; repeated commands have
-  a short cooldown. Emergency stop disarms presenter voice mode.
-- No tests run (not requested). Claude Code was unavailable for consultation.
-  See `.ai/handoffs/003-voice-integration.md`.
-
 ## 2026-09-28 — Final review (handoff 002; Codex reviewed, Claude fixed)
 Codex `exec review --base review-base` (fresh read-only session) reported 9 findings; all
 accepted, no rebuttal round needed. Fixes + one regression test each

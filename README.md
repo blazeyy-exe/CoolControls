@@ -19,13 +19,12 @@ Vector watches your hands through the webcam and treats them like a trackpad tha
 | Pinch, hold and move | Grabs the window under the cursor and drags it, locked even if the cursor leaves it |
 | Release the pinch while moving fast | **Throw:** snap left or right, maximize (up), minimize (down), or jump to the monitor you aimed at |
 | Pinch a window with both hands and pull apart | Two-hand resize in width and height, around the midpoint |
-| Open palm, swipe right / left | Next / previous presentation slide (Page Down / Page Up sent to the foreground app) |
+| Open palm, swipe sideways | Next / previous application |
 | Hold one open palm still, move sideways, pinch | **App carousel**: browse open apps, pinch to switch (a fist closes it) |
-| Two fingers (index + middle), move up or down | Smooth scrolling with inertia |
-| Two fingers (index + middle), swipe left / right | Previous / next presentation slide (Page Up / Page Down sent to the foreground app) |
+| Two fingers, move up or down | Smooth scrolling with inertia |
+| Two fingers, flick sideways | Browser back / forward (next / previous track outside browsers) |
 | Hold a fist | Play / pause |
 | "Shaka" 🤙 and move up or down | Volume |
-| Say "start presenter mode", then "next slide" / "previous slide" / "start presentation" / "exit presentation" | Voice controls for presentations |
 | Hold three fingers | Draw mode: draw in the air on a transparent overlay |
 | Hold an open palm still | Wake up (ACTIVE) |
 | Hold both palms still | Go to sleep |
@@ -56,7 +55,7 @@ Demo mode shows large captions that walk through the showcase sequence. Each cap
 5. Throw it to the second display
 6. Grab another window
 7. Two-hand stretch
-8. Palm swipe → slide navigation
+8. Palm swipe → app switch
 9. Two fingers → scroll
 10. Three fingers → draw mode
 11. Draw in the air
@@ -210,7 +209,6 @@ Only **one interaction owns the hands at a time**. While you drag a window, the 
 - **Protected windows**: the shell, taskbar, lock screen, Start/search hosts and Vector's own HUD can't be targeted. Hit-testing *stops* at a protected occluder instead of reaching through it to the app underneath.
 - No destructive actions exist. Key-chord bindings come only from your own config, and unknown actions are rejected.
 - The HUD always shows **ACTIVE / SLEEPING / DISABLED**.
-- Presenter voice controls require the spoken phrase **"start presenter mode"** and AirSpace to be ACTIVE. They only accept fixed presentation phrases and send keys through the actuator to a validated foreground window. Say **"stop presenter mode"** to disarm voice commands. Voice transcription uses Google's online Speech Recognition service; microphone audio is sent for transcription while the feature is listening. Set `voice.enabled` to `false` in the user config to turn it off.
 
 ## Performance
 
@@ -277,7 +275,7 @@ python -m vector --demo               # captions for recording videos
 python -m vector config               # print effective config + its path
 python -m vector clips                # list recorded gesture clips
 python -m vector replay CLIP.jsonl.gz # run a recording through the engine
-python -m pytest                      # 146 tests
+python -m pytest                      # 153 tests
 ```
 
 ### Hotkeys
@@ -294,17 +292,27 @@ python -m pytest                      # 146 tests
 | Ctrl+Alt+R | Record a gesture clip |
 | Ctrl+Alt+Q | Quit |
 
+### Presenter voice controls
+
+Voice controls are optional and disabled by default. Install the audio dependencies with
+`python -m pip install -e ".[voice]"`, then enable them in
+`%APPDATA%\Vector\user_config.json`:
+
+```json
+{
+  "voice": { "enabled": true, "language": "en-US" }
+}
+```
+
+With an active session and a working microphone, say **"start presenter mode"** to arm voice
+commands. Say **"stop presenter mode"** to disarm. The allowlisted commands move to the next or
+previous slide, start a presentation, or exit one. Voice actions are ignored unless Vector is
+active and the foreground window is a permitted target. While enabled, microphone audio is
+transcribed by Google's speech-recognition service, so an internet connection is required.
+
 ## Configuration
 
 Settings live in `%APPDATA%\Vector\user_config.json`. Only the values you change are stored; everything else falls back to the typed defaults in [`vector/config.py`](vector/config.py). Unknown keys and invalid values are reported, never silently ignored.
-
-Voice controls are enabled by default and need microphone dependencies:
-
-```bash
-pip install -e ".[voice]"
-```
-
-The voice listener uses Google's online speech recognizer, so it requires an internet connection and sends captured speech audio to Google for transcription.
 
 ```json
 {
@@ -317,10 +325,7 @@ The voice listener uses Google's online speech recognizer, so it requires an int
   "bindings": {
     "fist_hold": "media_play_pause",
     "three_finger_swipe_right": "keys:ctrl+tab",
-    "palm_swipe_left": "keys:pageup",
-    "palm_swipe_right": "keys:pagedown",
-    "two_finger_swipe_left": "keys:pageup",
-    "two_finger_swipe_right": "keys:pagedown"
+    "palm_swipe_left": "app_previous"
   },
   "overlay": { "accent": "#6EE7F9", "show_skeleton": true },
   "debug": false
@@ -330,8 +335,6 @@ The voice listener uses Google's online speech recognizer, so it requires an int
 Config sections: `camera`, `tracker`, `cursor` (region, sensitivity, filter, gain curve, dead zone, spring), `gesture` (every threshold), `confidence`, `cooldown`, `activation`, `safety` (failsafe key, blocked window classes/processes), `draw`, `overlay`, `monitors`, `voice`, `bindings`.
 
 Bindable actions: `app_next`, `app_previous`, `context_back`, `context_forward`, `browser_back`, `browser_forward`, `media_play_pause`, `media_next`, `media_previous`, `volume_up`, `volume_down`, `volume_mute`, `toggle_draw`, `maximize_foreground`, `minimize_foreground`, `none`, or any chord such as `keys:ctrl+shift+t`.
-
-By default, a right palm swipe or two-finger swipe sends `Page Down`, and a left swipe sends `Page Up` to the foreground app, which navigates slides in common presentation software. These bindings are active whenever AirSpace is ACTIVE, not only during a slideshow. To use palm swipes for app switching instead, set `palm_swipe_right` to `app_next` and `palm_swipe_left` to `app_previous` in `%APPDATA%\Vector\user_config.json`.
 
 ## Custom gestures
 
@@ -359,7 +362,7 @@ By the adoption rule, the deterministic engine stays in charge.
 
 ## Testing
 
-The test suite has 146 tests and runs in about 20 seconds. It never needs a webcam:
+The test suite has 153 tests and runs in about 20 seconds. It never needs a webcam:
 
 - **Synthetic kinematic hand.** `vector/sim/synthetic_hand.py` produces MediaPipe-layout landmarks for any pose, position, rotation or handedness. Scripted scenarios (`vector/sim/scenario.py`) add noise and dropouts and drive the *full* pipeline: clicks, drags, throws, resize, swipes, scroll inertia, holds, volume, draw mode, sleep/wake.
 - **Negative tests.** Everyday motion must produce no commands. Disabled means disabled. The interaction owner is exclusive. Tracking loss mid-drag cancels without a click or throw. The return stroke of a swipe is ignored. A regression test guards the pinch-onset pointer jump.

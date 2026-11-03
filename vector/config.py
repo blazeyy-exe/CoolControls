@@ -182,7 +182,7 @@ class MonitorConfig:
 
 @dataclass
 class VoiceConfig:
-    enabled: bool = True
+    enabled: bool = False
     language: str = "en-US"
 
 
@@ -203,12 +203,12 @@ class Config:
     dominant_hand: str = "Right"
     debug: bool = False
     calibrated: bool = False
-    # Gesture -> action. Keys are sent to the foreground app; see vector.intent.actions.
+    # gesture -> action. Actions: see vector.intent.actions. "keys:ctrl+shift+t" sends a chord.
     bindings: dict[str, str] = field(default_factory=lambda: {
-        "palm_swipe_left": "keys:pageup",
-        "palm_swipe_right": "keys:pagedown",
-        "two_finger_swipe_left": "keys:pageup",
-        "two_finger_swipe_right": "keys:pagedown",
+        "palm_swipe_left": "app_previous",
+        "palm_swipe_right": "app_next",
+        "two_finger_swipe_left": "context_back",
+        "two_finger_swipe_right": "context_forward",
         "three_finger_swipe_left": "media_previous",
         "three_finger_swipe_right": "media_next",
         "fist_hold": "media_play_pause",
@@ -300,6 +300,8 @@ def validate(cfg: Config) -> None:
         raise ConfigError("dominant_hand must be Left or Right")
     if cfg.draw.pen_down_pose not in ("pinch", "point"):
         raise ConfigError("draw.pen_down_pose must be pinch|point")
+    if not cfg.voice.language.strip():
+        raise ConfigError("voice.language must not be empty")
     for name, value in cfg.confidence.thresholds.items():
         if not 0.0 <= value <= 1.0:
             raise ConfigError(f"confidence.thresholds.{name} must be within [0, 1]")
