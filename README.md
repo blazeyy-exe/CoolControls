@@ -21,8 +21,8 @@ Vector watches your hands through the webcam and treats them like a trackpad tha
 | Pinch a window with both hands and pull apart | Two-hand resize in width and height, around the midpoint |
 | Open palm, swipe right / left | Next / previous presentation slide (Page Down / Page Up sent to the foreground app) |
 | Hold one open palm still, move sideways, pinch | **App carousel**: browse open apps, pinch to switch (a fist closes it) |
-| Two fingers, move up or down | Smooth scrolling with inertia |
-| Two fingers, flick sideways | Browser back / forward (next / previous track outside browsers) |
+| Two fingers (index + middle), move up or down | Smooth scrolling with inertia |
+| Two fingers (index + middle), swipe left / right | Previous / next presentation slide (Page Up / Page Down sent to the foreground app) |
 | Hold a fist | Play / pause |
 | "Shaka" 🤙 and move up or down | Volume |
 | Say "start presenter mode", then "next slide" / "previous slide" / "start presentation" / "exit presentation" | Voice controls for presentations |
@@ -70,7 +70,7 @@ Every gesture is a **temporal** pattern, never a single frame. The engine tracks
 | Gesture | Recognised when | Guards against accidents |
 |---|---|---|
 | Point | Index extended, others curled (continuous pose score) | EMA smoothing + hysteresis + time confirmation |
-| Pinch / click | Thumb–index distance ÷ palm length < 0.28 (release > 0.42) | Click only on a confirmed release while tracked; a release across a tracking gap is cancelled; target taken from the cursor 100 ms **before** pinch onset |
+| Pinch / click | Thumb–index distance ÷ palm length < 0.28 (release > 0.42) | Click only on an *observed* release within 0.28 s; tracking loss cancels; target taken from the cursor 100 ms **before** pinch onset |
 | Grab / drag | Pinch held 0.3 s, or palm moves > 0.05 hand-lengths | Window lock persists outside its bounds; drag deltas anchored to the palm |
 | Throw | Release while moving > 2.4 hand-lengths/s | Drag must be established, velocity sustained and direction-consistent, minimum displacement; "down" needs 30% more speed |
 | Resize | Second hand pinches while a window is held | Both hands acquired atomically; losing either ends safely |
@@ -200,7 +200,7 @@ stateDiagram-v2
     }
 ```
 
-Only **one interaction owns the hands at a time**. While you drag a window, the other hand can't fire a swipe, a hold or sleep. During the tracker's brief grace period, stale observations freeze cursor, drag and resize output, and continuous gesture timers pause. A still-missing hand cancels the interaction after the grace period. If a pinch may have opened while tracking was lost, AirSpace cancels that interaction instead of inferring a click or throw.
+Only **one interaction owns the hands at a time**. While you drag a window, the other hand can't fire a swipe, a hold or sleep. Losing tracking cancels an interaction: a hand that leaves the frame mid-pinch never clicks or throws.
 
 ## Safety
 
@@ -318,7 +318,9 @@ The voice listener uses Google's online speech recognizer, so it requires an int
     "fist_hold": "media_play_pause",
     "three_finger_swipe_right": "keys:ctrl+tab",
     "palm_swipe_left": "keys:pageup",
-    "palm_swipe_right": "keys:pagedown"
+    "palm_swipe_right": "keys:pagedown",
+    "two_finger_swipe_left": "keys:pageup",
+    "two_finger_swipe_right": "keys:pagedown"
   },
   "overlay": { "accent": "#6EE7F9", "show_skeleton": true },
   "debug": false
@@ -329,7 +331,7 @@ Config sections: `camera`, `tracker`, `cursor` (region, sensitivity, filter, gai
 
 Bindable actions: `app_next`, `app_previous`, `context_back`, `context_forward`, `browser_back`, `browser_forward`, `media_play_pause`, `media_next`, `media_previous`, `volume_up`, `volume_down`, `volume_mute`, `toggle_draw`, `maximize_foreground`, `minimize_foreground`, `none`, or any chord such as `keys:ctrl+shift+t`.
 
-By default, a right palm swipe sends `Page Down` and a left palm swipe sends `Page Up` to the foreground app, which navigates slides in common presentation software. These bindings are active whenever AirSpace is ACTIVE, not only during a slideshow. To use the swipes for app switching instead, set `palm_swipe_right` to `app_next` and `palm_swipe_left` to `app_previous` in `%APPDATA%\Vector\user_config.json`.
+By default, a right palm swipe or two-finger swipe sends `Page Down`, and a left swipe sends `Page Up` to the foreground app, which navigates slides in common presentation software. These bindings are active whenever AirSpace is ACTIVE, not only during a slideshow. To use palm swipes for app switching instead, set `palm_swipe_right` to `app_next` and `palm_swipe_left` to `app_previous` in `%APPDATA%\Vector\user_config.json`.
 
 ## Custom gestures
 

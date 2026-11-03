@@ -56,12 +56,6 @@ class SwipeDetector:
         self._start_t = None
         self._samples = []
 
-    def tracking_gap(self) -> None:
-        """Drop transient stroke/stillness evidence while retaining cooldowns."""
-        self.cancel_stroke()
-        self._still_since = None
-        self._last_still = -1e9
-
     def update(self, pos: np.ndarray, vel: np.ndarray, t: float,
                geometry: float = 1.0, tracking: float = 1.0,
                can_start: bool = True) -> SwipeResult | None:

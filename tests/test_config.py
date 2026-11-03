@@ -26,6 +26,8 @@ def test_partial_override_deep_merges():
     assert cfg.bindings["fist_hold"] == "keys:ctrl+shift+m"
     assert cfg.bindings["palm_swipe_left"] == "keys:pageup"
     assert cfg.bindings["palm_swipe_right"] == "keys:pagedown"
+    assert cfg.bindings["two_finger_swipe_left"] == "keys:pageup"
+    assert cfg.bindings["two_finger_swipe_right"] == "keys:pagedown"
 
 
 def test_int_is_accepted_for_float_but_bool_is_not():

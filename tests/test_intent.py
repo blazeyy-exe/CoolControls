@@ -187,14 +187,11 @@ def test_swipe_cooldown(rig):
     assert "cooldown" in eng.history[-1].reason
 
 
-def test_two_finger_swipe_is_browser_back_in_browser_else_media(rig):
-    eng, backend, cmds, _ = rig
-    backend.focus(20)                                               # chrome in front
+def test_two_finger_swipe_navigates_presentation_slides(rig):
+    eng, _, cmds, _ = rig
     eng.handle([ev("swipe", t=1.0, family="two_finger", direction="left")], snap())
-    assert cmds[-1].args["chord"] == "browser_back"
-    backend.focus(30)                                               # spotify in front
     eng.handle([ev("swipe", t=5.0, family="two_finger", direction="right")], snap(t=5.0))
-    assert cmds[-1].args["chord"] == "media_next"
+    assert [cmd.args["chord"] for cmd in cmds] == ["pageup", "pagedown"]
 
 
 def test_fist_hold_is_play_pause_but_clear_in_draw_mode(rig):

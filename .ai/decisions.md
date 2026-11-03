@@ -54,22 +54,6 @@ Partial disagreement (resolved by the user's spec, not synthesised):
 - No tests run (not requested). Claude Code was unavailable for consultation.
   See `.ai/handoffs/003-voice-integration.md`.
 
-## 2026-11-04 — Tracking-loss reliability (Codex, writer)
-- Active path traced as `Camera -> MediaPipeTracker -> GesturePipeline/HandIdentity ->
-  features -> GestureEngine -> IntentEngine -> Actuator`; Presenter Mode is not landmark
-  detection. Supplied legacy controllers are not imported by this path.
-- Fixed snapshot output so stale primary hands do not request cursor motion, and stale
-  interaction owners do not publish drag/resize targets to the actuator.
-- Brief-dropout recovery now excludes the unseen interval from pose/hold/interaction timers,
-  resets velocity and position evidence that could imply unseen travel, and retains an active
-  drag. A pinch release across the gap cancels rather than inferring click/throw.
-- Camera read exceptions now populate the existing error state, are logged once per failure
-  episode, and clear after frames resume; capture retries without terminating its worker.
-- Added synthetic regression cases for stale motion output, hold timing across loss, and
-  ambiguous pinch release, plus fake-capture failure/recovery tests. The combined focused suite
-  passes (90 tests); no physical camera tested.
-- Claude Code was unavailable for consultation. See `.ai/handoffs/004-tracking-reliability.md`.
-
 ## 2026-09-28 — Final review (handoff 002; Codex reviewed, Claude fixed)
 Codex `exec review --base review-base` (fresh read-only session) reported 9 findings; all
 accepted, no rebuttal round needed. Fixes + one regression test each

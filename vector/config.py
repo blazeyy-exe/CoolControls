@@ -207,8 +207,8 @@ class Config:
     bindings: dict[str, str] = field(default_factory=lambda: {
         "palm_swipe_left": "keys:pageup",
         "palm_swipe_right": "keys:pagedown",
-        "two_finger_swipe_left": "context_back",
-        "two_finger_swipe_right": "context_forward",
+        "two_finger_swipe_left": "keys:pageup",
+        "two_finger_swipe_right": "keys:pagedown",
         "three_finger_swipe_left": "media_previous",
         "three_finger_swipe_right": "media_next",
         "fist_hold": "media_play_pause",

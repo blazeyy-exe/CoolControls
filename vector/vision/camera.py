@@ -68,15 +68,7 @@ class Camera:
         failures = 0
         while self._running:
             t0 = time.perf_counter()
-            try:
-                ok, img = self._cap.read()
-            except Exception as exc:
-                failures += 1
-                if self.error is None:
-                    self.error = "camera read failed: {}".format(exc)
-                    log.exception("camera read failed")
-                time.sleep(0.01)
-                continue
+            ok, img = self._cap.read()
             t1 = time.perf_counter()
             if not ok or img is None:
                 failures += 1
@@ -87,9 +79,6 @@ class Camera:
                 time.sleep(0.01)
                 continue
             failures = 0
-            if self.error is not None:
-                self.error = None
-                log.info("camera recovered")
             if self.cfg.mirror:
                 img = cv2.flip(img, 1)
             idx += 1

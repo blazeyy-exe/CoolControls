@@ -131,15 +131,6 @@ class PoseTracker:
             self.smoothed[p] = 0.0
         self.pose, self.since, self._cand = Pose.NONE, t, None
 
-    def pause(self, duration: float) -> None:
-        """Exclude an unobserved interval from pose-confirmation timing."""
-        if duration <= 0.0:
-            return
-        self.since += duration
-        if self._cand is not None:
-            self._cand_since += duration
-
-
 class PinchLatch:
     """Pinch needs lower latency than other poses (it's a click), so it uses a
     direct hysteresis latch on the scale-invariant pinch ratio plus a very
