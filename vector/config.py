@@ -182,7 +182,7 @@ class MonitorConfig:
 
 @dataclass
 class VoiceConfig:
-    enabled: bool = False
+    enabled: bool = True
     language: str = "en-US"
 
 

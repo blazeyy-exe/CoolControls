@@ -10,7 +10,7 @@ def test_defaults_validate():
     C.validate(cfg)
     assert cfg.threshold("app_switch") == 0.80
     assert cfg.threshold("something_new") == cfg.confidence.default_threshold
-    assert cfg.voice.enabled is False
+    assert cfg.voice.enabled is True
 
 
 def test_voice_config_can_be_enabled_and_validates_language():

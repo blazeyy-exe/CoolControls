@@ -294,13 +294,16 @@ python -m pytest                      # 153 tests
 
 ### Presenter voice controls
 
-Voice controls are optional and disabled by default. Install the audio dependencies with
-`python -m pip install -e ".[voice]"`, then enable them in
+Voice controls start enabled when Vector is launched with `launch.bat`. The launcher installs
+the microphone dependencies on first run (and upgrades an existing `.venv` once). If you install
+Vector manually, include the `voice` extra with `python -m pip install -e ".[voice]"`.
+
+To disable voice controls, set `enabled` to `false` in
 `%APPDATA%\Vector\user_config.json`:
 
 ```json
 {
-  "voice": { "enabled": true, "language": "en-US" }
+  "voice": { "enabled": false, "language": "en-US" }
 }
 ```
 
@@ -309,6 +312,9 @@ commands. Say **"stop presenter mode"** to disarm. The allowlisted commands move
 previous slide, start a presentation, or exit one. Voice actions are ignored unless Vector is
 active and the foreground window is a permitted target. While enabled, microphone audio is
 transcribed by Google's speech-recognition service, so an internet connection is required.
+Allow desktop microphone access in Windows Privacy settings and make sure the intended
+microphone is selected as the Windows input device. Startup errors are recorded in
+`%APPDATA%\Vector\vector.log`.
 
 ## Configuration
 

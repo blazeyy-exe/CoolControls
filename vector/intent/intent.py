@@ -341,7 +341,11 @@ class IntentEngine:
             fg = self.backend.foreground()
             proc = self.backend.process_name(fg).lower() if fg else ""
             back = action == "context_back"
-            if proc in BROWSERS:
+            if self._is_fullscreen(fg):
+                # In a full-screen presentation, horizontal two-finger swipes
+                # should advance exactly one slide in the corresponding direction.
+                chord = "pageup" if back else "pagedown"
+            elif proc in BROWSERS:
                 chord = "browser_back" if back else "browser_forward"
             else:
                 chord = "media_previous" if back else "media_next"
@@ -364,6 +368,26 @@ class IntentEngine:
         elif action.startswith("keys:"):
             self._cmd("keys", t, chord=action[5:])
         self._record(ev, action, True)
+
+    def _is_fullscreen(self, hwnd: int | None) -> bool:
+        """Return whether a foreground window occupies its monitor bounds.
+
+        Compare visible frame bounds with the owning monitor, not the work area:
+        a normal maximized window leaves the taskbar area uncovered.
+        """
+        if not hwnd:
+            return False
+        info = self.backend.info(hwnd)
+        if info is None or info.minimized:
+            return False
+        monitor = self.desktop.monitor_for_rect(info.frame)
+        frame = info.frame
+        bounds = monitor.rect
+        tolerance = 8  # allow small DWM/frame rounding differences
+        return (abs(frame.x - bounds.x) <= tolerance
+                and abs(frame.y - bounds.y) <= tolerance
+                and abs(frame.right - bounds.right) <= tolerance
+                and abs(frame.bottom - bounds.bottom) <= tolerance)
 
     def _switch_app(self, step: int, t: float, interaction: int) -> None:
         """Consecutive swipes within a short session walk a *frozen* z-order

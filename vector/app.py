@@ -169,9 +169,12 @@ def run(cfg: Config, config_path: Path | None, calibrate: bool = False, demo: bo
             voice_listener = MicrophoneListener(handle_voice_transcript, cfg.voice.language)
             voice_listener.start()
             log.info("Presenter voice controls listening; say 'start presenter mode' to arm.")
-        except (RuntimeError, OSError, AttributeError) as exc:
+        except Exception as exc:
             voice_listener = None
-            log.warning("presenter voice controls unavailable: %s", exc)
+            log.error("voice controls are enabled but the microphone could not start: %s. "
+                      "Check Windows microphone privacy permissions and the selected input "
+                      "device; reinstall with `python -m pip install -e \".[voice]\"` if "
+                      "the audio dependencies are missing.", exc)
 
     log.info("Vector running. %s", "Calibration first." if worker.calibrator else
              "Raise an open palm and hold still to activate.")
